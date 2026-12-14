@@ -42,7 +42,9 @@ function applyLook() {
     const live = sig.source && sig.source.kind === 'live' && sig.source.stream;
     video.hidden = !(settings.showCamera && live);
     video.srcObject = settings.showCamera && live ? sig.source.stream : null;
-    $('cam-note').textContent = settings.showCamera && live ? '; camera image on, live only' : '; camera image off';
+    $('cam-label').textContent = settings.showCamera && live
+        ? 'Face (live camera image, not recorded)'
+        : 'Face (dots only; camera image off)';
 }
 
 // --------------------------------------------------------------- screens
