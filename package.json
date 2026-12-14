@@ -1,0 +1,22 @@
+{
+  "name": "breathbeat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Breathbeat: a hands-free breathing rhythm game built on the Presage SmartSpectra SDK.",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.js",
+    "start": "node build.js && electron .",
+    "simulate": "node build.js && electron . --simulate",
+    "selftest": "node build.js && electron . --simulate --selftest",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@smartspectra/node-sdk": "^3.5.0"
+  },
+  "devDependencies": {
+    "electron": "43.8.1",
+    "esbuild": "^0.25.0"
+  }
+}

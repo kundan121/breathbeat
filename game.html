@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src blob: mediastream:;">
+    <title>Breathbeat</title>
+    <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">Breathbeat <span class="tag">a breathing rhythm game</span></div>
+    <div id="sim-banner" class="sim" hidden>SIMULATED SIGNAL: no camera, for testing only</div>
+    <div id="cam-badge" class="cam off" role="status" aria-live="polite">Camera off</div>
+    <button id="btn-end" class="small-btn" hidden>End session (Esc)</button>
+</header>
+
+<!-- Screen-reader announcements -->
+<div id="announce" class="sr-only" aria-live="assertive"></div>
+
+<main id="screens">
+
+<!-- 1. Consent: shown before the camera ever starts -->
+<section id="screen-consent" class="screen" aria-labelledby="consent-title">
+    <div class="card wide">
+        <h1 id="consent-title">Before we start the camera</h1>
+        <p class="lead">Breathbeat is a rhythm game you play with your breathing. A webcam watches your chest rise and fall. Blinks and smiles can earn bonus points. You don't need your hands.</p>
+        <ul class="facts">
+            <li><b>The camera starts only after you press "Start the camera".</b> A red <span class="cam-inline">Camera ON</span> badge shows whenever it's on.</li>
+            <li><b>No video or photos are saved or uploaded.</b> The camera image is processed on this computer by the Presage SmartSpectra SDK. The game shows dots, not your face, unless you choose otherwise in Settings.</li>
+            <li><b>Some numbers do leave this computer.</b> Presage's SDK sends the measurements it derives from the camera (for this game: breathing and face signals), session IDs and device details to Presage, under <a href="#" id="link-privacy">Presage's privacy policy</a>. This can't be switched off. Breathbeat has no account and no server, and it collects nothing itself.</li>
+            <li><b>SDK telemetry is switched off.</b></li>
+            <li><b>This is a game, not a medical device.</b> It does not measure, diagnose or treat anything.</li>
+            <li>Your settings are kept on this computer only. You can clear them in Settings.</li>
+            <li>Press <b>End session</b> or <b>Esc</b> at any time to turn the camera off.</li>
+        </ul>
+        <div class="actions">
+            <button id="btn-consent" class="big-btn primary">Start the camera</button>
+            <button id="btn-settings-1" class="big-btn">Settings</button>
+            <button id="btn-quit" class="big-btn">Not now (quit)</button>
+        </div>
+        <p class="hint">Any switch or key that presses a button works. After this step the session runs hands-free.</p>
+    </div>
+</section>
+
+<!-- 2. Light check -->
+<section id="screen-light" class="screen" hidden aria-labelledby="light-title">
+    <div class="card">
+        <h1 id="light-title">Checking the light</h1>
+        <div class="metric"><span id="light-fps">…</span><small>frames per second</small></div>
+        <p id="light-msg" class="lead" aria-live="polite">Hold on while the camera settles.</p>
+        <div class="actions">
+            <button id="btn-light-retry" class="big-btn" hidden>Check again</button>
+            <button id="btn-light-anyway" class="big-btn" hidden>Try anyway</button>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Getting ready: SDK start, positioning hints -->
+<section id="screen-ready" class="screen" hidden aria-labelledby="ready-title">
+    <div class="card">
+        <h1 id="ready-title">Getting ready</h1>
+        <div class="split">
+            <canvas id="ready-mask" class="mask" aria-label="Face dots (no camera image)"></canvas>
+            <div>
+                <p class="lead">Sit back so your <b>face and shoulders</b> are in view, with light in front of you. Keep still and breathe normally.</p>
+                <p id="ready-msg" class="status-line" aria-live="polite">Starting the tracker…</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 4. Calibration -->
+<section id="screen-calib" class="screen" hidden aria-labelledby="calib-title">
+    <div class="card">
+        <h1 id="calib-title">Warm-up</h1>
+        <p class="lead">Follow the circle. Breathe in slowly while it grows, and out slowly while it shrinks.</p>
+        <div class="calib-stage">
+            <div class="calib-ring"><div id="calib-circle" class="calib-circle"></div></div>
+            <div id="calib-word" class="calib-word" aria-live="assertive">Get ready</div>
+        </div>
+        <p id="calib-msg" class="status-line" aria-live="polite"></p>
+    </div>
+</section>
+
+<!-- 5. Song select (hands-free scanning) -->
+<section id="screen-select" class="screen" hidden aria-labelledby="select-title">
+    <div class="card wide">
+        <h1 id="select-title">Pick a song</h1>
+        <p class="lead">The highlight moves on its own. <b>Take one long, slow breath in</b> to choose. You can also press Enter or a switch.</p>
+        <ol id="song-list" class="choices" role="listbox" aria-label="Songs"></ol>
+        <div class="inhale-meter" aria-hidden="true"><div id="inhale-fill"></div></div>
+        <p id="select-msg" class="status-line" aria-live="polite"></p>
+    </div>
+</section>
+
+<!-- 6. Play -->
+<section id="screen-play" class="screen play" hidden aria-labelledby="play-title">
+    <h1 id="play-title" class="sr-only">Playing</h1>
+    <div class="play-main">
+        <div class="hud">
+            <div><small>Score</small><span id="hud-score">0</span></div>
+            <div><small>Combo</small><span id="hud-combo">0</span></div>
+            <div class="song"><small>Song</small><span id="hud-song">-</span></div>
+        </div>
+        <canvas id="lane" aria-hidden="true"></canvas>
+        <div id="judge" class="judge" aria-live="polite"></div>
+        <div class="cue-row">
+            <div id="cue-word" class="cue-word">Get ready</div>
+            <div class="cue-bar"><div id="cue-fill"></div></div>
+        </div>
+        <div id="pause" class="pause" hidden role="alert">
+            <div class="pause-title">Paused</div>
+            <div id="pause-msg" class="pause-msg"></div>
+            <div class="pause-sub">The song carries on by itself when tracking is back. No points are lost.</div>
+        </div>
+    </div>
+    <aside class="play-side" aria-label="Live signal">
+        <div class="side-title">Live signal from SmartSpectra</div>
+        <div class="side-k">Chest breathing trace, last 10 s (up = breathing in)</div>
+        <canvas id="trace" class="trace"></canvas>
+        <div class="side-k">Face (dots only<span id="cam-note"></span>)</div>
+        <div class="viewbox">
+            <canvas id="mask" class="mask"></canvas>
+            <video id="video" autoplay playsinline muted hidden></video>
+        </div>
+        <div class="chips">
+            <span class="chip"><small>Camera</small><b id="chip-fps">-</b> fps</span>
+            <span class="chip"><small>Tracking</small><b id="chip-track">-</b></span>
+            <span class="chip"><small>Blink</small><b id="chip-blink">○</b></span>
+            <span class="chip"><small>Smile</small><b id="chip-smile">-</b></span>
+        </div>
+    </aside>
+</section>
+
+<!-- 7. Results -->
+<section id="screen-results" class="screen" hidden aria-labelledby="results-title">
+    <div class="card">
+        <h1 id="results-title">Song complete</h1>
+        <div id="res-stars" class="stars" aria-label=""></div>
+        <div class="metric"><span id="res-score">0</span><small>points</small></div>
+        <table class="res-table">
+            <tr><th>Perfect ★</th><td id="res-perfect">0</td><th>Great ✓</th><td id="res-great">0</td></tr>
+            <tr><th>Good ✓</th><td id="res-good">0</td><th>Miss ✗</th><td id="res-miss">0</td></tr>
+            <tr><th>Best combo</th><td id="res-combo">0</td><th>Accents</th><td id="res-accents">-</td></tr>
+        </table>
+        <p id="res-note" class="hint"></p>
+        <p id="res-next" class="status-line" aria-live="polite"></p>
+        <div class="actions"><button id="btn-res-next" class="big-btn primary">Continue</button></div>
+    </div>
+</section>
+
+<!-- 8. Accent check (measures the blink and smile lanes) -->
+<section id="screen-check" class="screen" hidden aria-labelledby="check-title">
+    <div class="card">
+        <h1 id="check-title">Accent check</h1>
+        <p class="lead" id="check-lead"></p>
+        <div class="calib-stage"><div id="check-word" class="calib-word" aria-live="assertive"></div></div>
+        <pre id="check-out" class="out"></pre>
+    </div>
+</section>
+
+<!-- Settings (for the player or a helper; also reachable before the camera starts) -->
+<section id="screen-settings" class="screen" hidden aria-labelledby="settings-title">
+    <div class="card wide">
+        <h1 id="settings-title">Settings</h1>
+        <form id="settings-form" class="settings">
+            <fieldset><legend>Play</legend>
+                <label>Tempo (seconds per breath in or out)
+                    <select name="breathSec"><option value="3">3 (quicker)</option><option value="3.5">3.5</option><option value="4">4</option><option value="4.5">4.5</option><option value="5">5 (slower)</option><option value="6">6 (slowest)</option></select></label>
+                <label>Difficulty
+                    <select name="difficulty"><option value="relaxed">Relaxed</option><option value="standard">Standard</option><option value="precise">Precise</option></select></label>
+                <label>Mode
+                    <select name="mode"><option value="standard">Standard</option><option value="seated">Seated / low-mobility (smaller breaths count, slower, most forgiving)</option></select></label>
+                <label class="check"><input type="checkbox" name="blinkLane"> Blink accents (bonus points)</label>
+                <label class="check"><input type="checkbox" name="smileLane"> Smile accents (bonus points)</label>
+                <label class="check"><input type="checkbox" name="pauseOnTalk"> Pause the song when I talk</label>
+            </fieldset>
+            <fieldset><legend>See and hear</legend>
+                <label>Text size
+                    <select name="textScale"><option value="1">Normal</option><option value="1.25">Large</option><option value="1.5">Larger</option><option value="1.75">Largest</option></select></label>
+                <label class="check"><input type="checkbox" name="reducedMotion"> Reduce motion and flashes</label>
+                <label class="check"><input type="checkbox" name="spokenCues"> Spoken cues ("in", "out")</label>
+                <label>Volume <input type="range" name="volume" min="0" max="1" step="0.1"></label>
+                <label class="check"><input type="checkbox" name="showCamera"> Show my camera image (live only, never saved)</label>
+            </fieldset>
+        </form>
+        <div class="actions">
+            <button id="btn-settings-done" class="big-btn primary">Done</button>
+            <button id="btn-settings-reset" class="big-btn">Reset to defaults</button>
+        </div>
+    </div>
+</section>
+
+<!-- Fatal / end -->
+<section id="screen-message" class="screen" hidden aria-labelledby="msg-title">
+    <div class="card">
+        <h1 id="msg-title">Session ended</h1>
+        <p id="msg-body" class="lead">The camera is off.</p>
+        <div class="actions">
+            <button id="btn-msg-again" class="big-btn primary">Play again</button>
+            <button id="btn-msg-quit" class="big-btn">Quit</button>
+        </div>
+    </div>
+</section>
+
+</main>
+
+<script src="./dist/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Runs the unit tests in a container, so nothing is installed on the host.
+#   docker compose run --rm dev          # run the tests
+#   docker compose run --rm dev bash     # shell in the container
+# The live game needs a webcam and runs on the host (see README.md).
+name: breathbeat
+
+services:
+  dev:
+    build:
+      context: ./docker
+    image: breathbeat-dev:local
+    working_dir: /work/app
+    volumes:
+      - ./:/work/app
+      # Linux node_modules stay in a named volume, apart from the host's.
+      - app_node_modules:/work/app/node_modules
+    environment:
+      - CI=1
+
+volumes:
+  app_node_modules:
