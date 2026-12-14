@@ -243,6 +243,21 @@ test('lane quality bar', () => {
     assert.equal(bad.pass, false);
 });
 
+test('lane quality bar: real playtest delays (ms, null = not seen)', () => {
+    const q = (delays) => laneQuality(delays.map((d, i) => ({ cue: i * 4000, detectedAt: d === null ? NaN : i * 4000 + d })));
+    // Blink, first try: a 2409 ms delay is outside the window -> 4/6, below the bar.
+    assert.equal(q([2409, 781, null, 885, 616, 636]).pass, false);
+    // Blink, second try: 5/6, median 567 ms -> passes.
+    const b2 = q([567, 475, 671, 675, null, 507]);
+    assert.equal(b2.pass, true);
+    assert.equal(b2.medianDelayMs, 567);
+    // Smile, first try 1/6 fails; second try 5/6 (median 1118 ms) passes.
+    assert.equal(q([817, null, null, null, null, null]).pass, false);
+    const s2 = q([1210, 710, 1186, 1118, 618, null]);
+    assert.equal(s2.pass, true);
+    assert.equal(s2.medianDelayMs, 1118);
+});
+
 // ------------------------------------------------------------ watchdog
 test('watchdog: stall and restart thresholds', () => {
     const w = new Watchdog({ stallMs: 2000, restartMs: 8000 });

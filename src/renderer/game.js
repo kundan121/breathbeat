@@ -204,7 +204,16 @@ async function beginSession() {
     wireSource(sig.source);
     show('light');
     try {
-        await sig.source.openCamera();
+        try {
+            await sig.source.openCamera();
+        } catch (e) {
+            // Playtest: the first open failed with AbortError (camera still
+            // busy) and a manual retry worked. Retry once by ourselves.
+            if (e.name !== 'AbortError' && e.name !== 'NotReadableError') throw e;
+            log(`camera open failed: ${e.name}, retrying once`);
+            await sleep(1500);
+            await sig.source.openCamera();
+        }
     } catch (e) {
         log(`camera open failed: ${e.name}`);
         sig.source = null;
@@ -476,7 +485,31 @@ function logicPlay() {
         if (n.void || g.results.has(n.index) || pos < n.end + g.eff.tailMs) continue;
         judgeNote(n);
     }
+    cueAccents(g, pos);
     if (pos > g.chart.durationMs) finishSong();
+}
+
+// Accent cues during a song, the same as in the Accent check: a soft
+// "get ready" tick about 0.5 s before, then the word and a chime on the beat.
+// Playtest: with only the lane marker, 1 of 8 blink accents was caught in
+// play, against 5 of 6 in the Accent check, which has these cues.
+function cueAccents(g, pos) {
+    for (const a of g.accents.accents) {
+        if (a.void || a.cued === 2) continue;
+        const lead = a.t - pos;
+        if (lead > 600) break;
+        if (!a.cued && lead > 0) {
+            a.cued = 1;
+            music.tick(music.ensure().currentTime + Math.max(0, (lead - 500) / 1000), 0.8);
+        }
+        if (lead <= 0) {
+            a.cued = 2;
+            if (-lead < 300) {
+                music.sfx('select');
+                showJudge(a.kind === 'blink' ? '◉ BLINK' : '☺ SMILE', a.kind === 'blink' ? '#fff' : '#ffe066');
+            }
+        }
+    }
 }
 
 function tickPlay() {
